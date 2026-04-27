@@ -1,0 +1,129 @@
+import tkinter as tk
+from tkinter import messagebox
+import random
+import json
+import os
+from typing import List, Dict, Optional
+
+class QuoteApp:
+    def __init__(self, root: tk.Tk) -> None:
+        self.root = root
+        self.root.title("Random Quote Generator v2.0")
+        self.root.geometry("600x600")
+
+        # Инициализация данных
+        self.quotes: List[Dict[str, str]] = [
+            {"text": "Жизнь — это то, что случается...", "author": "Джон Леннон", "theme": "Жизнь"},
+            {"text": "Успех — это движение от неудачи...", "author": "Уинстон Черчилль", "theme": "Успех"}
+        ]
+        self.history: List[Dict[str, str]] = []
+        self.file_path = "history.json"
+        
+        self.load_history()
+        self.setup_ui()
+
+    def load_history(self) -> None:
+        """Загружает историю из JSON с обработкой исключений."""
+        if not os.path.exists(self.file_path):
+            return
+        
+        try:
+            with open(self.file_path, "r", encoding="utf-8") as f:
+                self.history = json.load(f)
+        except (json.JSONDecodeError, OSError) as e:
+            messagebox.showerror("Ошибка файла", f"Не удалось загрузить историю: {e}")
+            self.history = []
+
+    def save_history(self) -> None:
+        """Сохраняет текущую историю в файл."""
+        try:
+            with open(self.file_path, "w", encoding="utf-8") as f:
+                json.dump(self.history, f, ensure_ascii=False, indent=4)
+        except OSError as e:
+            messagebox.showerror("Ошибка записи", f"Не удалось сохранить данные: {e}")
+
+    def validate_input(self, text: str, author: str) -> bool:
+        """Проверяет корректность ввода новой цитаты."""
+        if not text.strip() or not author.strip():
+            messagebox.showwarning("Внимание", "Поля текста и автора не могут быть пустыми!")
+            return False
+        return True
+
+    def setup_ui(self) -> None:
+        """Инициализация графического интерфейса."""
+        # Вывод цитаты
+        self.quote_label = tk.Label(self.root, text="Нажмите для генерации", wraplength=500, font=("Arial", 11))
+        self.quote_label.pack(pady=20)
+
+        # Кнопки управления
+        tk.Button(self.root, text="Сгенерировать случайную", command=self.generate_quote, bg="#e1e1e1").pack(pady=5)
+        
+        # Разделитель
+        tk.Frame(self.root, height=2, bd=1, relief=tk.SUNKEN).pack(fill=tk.X, padx=10, pady=10)
+
+        # Секция добавления (для валидации)
+        tk.Label(self.root, text="Добавить свою цитату:").pack()
+        self.new_text = tk.Entry(self.root, width=50)
+        self.new_text.pack()
+        self.new_author = tk.Entry(self.root, width=50)
+        self.new_author.pack()
+        tk.Button(self.root, text="Добавить в базу", command=self.add_custom_quote).pack(pady=5)
+
+        # История и фильтр
+        tk.Label(self.root, text="Фильтр по автору:").pack(pady=(10, 0))
+        self.filter_entry = tk.Entry(self.root)
+        self.filter_entry.pack()
+        self.filter_entry.bind("<KeyRelease>", lambda event: self.apply_filter())
+
+        self.history_listbox = tk.Listbox(self.root, width=80, height=10)
+        self.history_listbox.pack(pady=10, padx=10)
+        
+        tk.Button(self.root, text="Очистить историю", command=self.clear_history).pack()
+        self.update_display()
+
+    def generate_quote(self) -> None:
+        """Выбирает случайную цитату и обновляет историю."""
+        if not self.quotes: return
+        quote = random.choice(self.quotes)
+        
+        # Проверка на дубликаты в истории (последняя запись)
+        if not self.history or self.history[-1]['text'] != quote['text']:
+            self.history.append(quote)
+            self.save_history()
+            self.update_display()
+        
+        self.quote_label.config(text=f"«{quote['text']}»\n— {quote['author']}")
+
+    def add_custom_quote(self) -> None:
+        """Валидация и добавление пользовательской цитаты."""
+        t, a = self.new_text.get(), self.new_author.get()
+        if self.validate_input(t, a):
+            self.quotes.append({"text": t, "author": a, "theme": "User"})
+            self.new_text.delete(0, tk.END)
+            self.new_author.delete(0, tk.END)
+            messagebox.showinfo("Успех", "Цитата добавлена в текущую сессию!")
+
+    def apply_filter(self) -> None:
+        """Фильтрация истории в реальном времени."""
+        query = self.filter_entry.get().lower()
+        filtered = [q for q in self.history if query in q['author'].lower()]
+        self.update_display(filtered)
+
+    def clear_history(self) -> None:
+        """Удаление истории."""
+        if messagebox.askyesno("Подтверждение", "Удалить всю историю?"):
+            self.history = []
+            self.save_history()
+            self.update_display()
+
+    def update_display(self, data: Optional[List[Dict]] = None) -> None:
+        """Обновление списка на экране."""
+        self.history_listbox.delete(0, tk.END)
+        items = data if data is not None else self.history
+        for item in reversed(items): # Новые сверху
+            self.history_listbox.insert(tk.END, f"{item['author']}: {item['text']}")
+
+if __name__ == "__main__":
+    app_root = tk.Tk()
+    app = QuoteApp(app_root)
+    app_root.mainloop()

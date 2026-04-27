@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Виртуальное окружение
+venv/
+.env
+
+# Данные и IDE
+history.json
+.vscode/
+.idea/
